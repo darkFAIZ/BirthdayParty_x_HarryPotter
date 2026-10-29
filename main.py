@@ -12,8 +12,13 @@ import numpy as np
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 FOREST_VIDEO_PATH = SCRIPT_DIR / "looping forest video.mp4"
-VIDEOS = [SCRIPT_DIR / f"vid{index}.mp4" for index in range(1, 11)]
+VIDEOS = sorted(
+    path
+    for path in SCRIPT_DIR.glob("*.mp4")
+    if path.name.lower() != FOREST_VIDEO_PATH.name.lower()
+)
 WINDOW_NAME = "CameraTrack Vision"
+CALIBRATION_WINDOW_NAME = "Calibration"
 TIP_SMOOTHING = 0.30
 
 # Define HSV color range for your wand tip (tune these values based on your lighting and wand color)
@@ -38,8 +43,8 @@ def calibrate_wand_color():
     if not camera.isOpened():
         raise RuntimeError("Could not open the camera.")
 
-    cv2.namedWindow("Calibration")
-    cv2.setMouseCallback("Calibration", pick_color)
+    cv2.namedWindow(CALIBRATION_WINDOW_NAME, cv2.WINDOW_NORMAL)
+    cv2.setMouseCallback(CALIBRATION_WINDOW_NAME, pick_color)
     sampled_hsv = None
 
     print("\n--- CALIBRATION MODE ---")
@@ -80,7 +85,7 @@ def calibrate_wand_color():
             else:
                 cv2.putText(frame, "Click your wand tip to sample its color", (15, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
 
-            cv2.imshow("Calibration", frame)
+            cv2.imshow(CALIBRATION_WINDOW_NAME, frame)
             
             key = cv2.waitKey(1) & 0xFF
             if key in [13, 32]: # Enter or Space
@@ -193,11 +198,14 @@ def stroke_diameter(points: list[tuple[int, int]]) -> float:
 
 def video_for_circle(mode: str, points: list[tuple[int, int]]) -> Path:
     """Choose a clip for a circle in random or ten-level size rule mode."""
+    if not VIDEOS:
+        raise RuntimeError("No animation videos were found in the project folder.")
+
     if mode == "random":
         return random.choice(VIDEOS)
 
     diameter = stroke_diameter(points)
-    level = min(10, max(1, int(diameter / (640 / 10)) + 1))
+    level = min(len(VIDEOS), max(1, int(diameter / (640 / len(VIDEOS))) + 1))
     return VIDEOS[level - 1]
 
 
@@ -296,6 +304,7 @@ def play_video(video_path: Path) -> None:
             "error",
             "-volume",
             "100",
+            "-fs",
             "-window_title",
             WINDOW_NAME,
             str(video_path),
@@ -306,6 +315,12 @@ def play_video(video_path: Path) -> None:
 
 def main() -> None:
     board_width, board_height = 640, 480
+
+    if not VIDEOS:
+        raise FileNotFoundError(
+            "No animation videos were found. Add at least one .mp4 file "
+            "besides the forest background."
+        )
     
     # Open webcam for wand tracking
     camera = cv2.VideoCapture(0)
@@ -318,6 +333,12 @@ def main() -> None:
         raise FileNotFoundError(f"Could not find forest video at: {FOREST_VIDEO_PATH}")
         
     forest_cap = cv2.VideoCapture(str(FOREST_VIDEO_PATH))
+    cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
+    cv2.setWindowProperty(
+        WINDOW_NAME,
+        cv2.WND_PROP_FULLSCREEN,
+        cv2.WINDOW_FULLSCREEN,
+    )
 
     stroke: list[tuple[int, int]] = []
     smoothed_tip: np.ndarray | None = None
