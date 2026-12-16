@@ -233,18 +233,6 @@ def choose_mode() -> str:
         print("Please enter 1, 2, or 3.")
 
 
-def fit_video_frame(frame: np.ndarray, width: int, height: int) -> np.ndarray:
-    """Scale to fill the display area, then crop the excess from the center."""
-    frame_height, frame_width = frame.shape[:2]
-    scale = max(width / frame_width, height / frame_height)
-    resized_width = round(frame_width * scale)
-    resized_height = round(frame_height * scale)
-    resized = cv2.resize(frame, (resized_width, resized_height))
-    x_start = (resized_width - width) // 2
-    y_start = (resized_height - height) // 2
-    return resized[y_start:y_start + height, x_start:x_start + width]
-
-
 def get_ffplay_path() -> str | None:
     """Resolve ffplay from the system or the bundled imageio-ffmpeg install."""
     ffplay = shutil.which("ffplay")
@@ -287,7 +275,7 @@ def play_video(video_path: Path) -> None:
             success, frame = video.read()
             if not success:
                 break
-            cv2.imshow(WINDOW_NAME, fit_video_frame(frame, 640, 480))
+            cv2.imshow(WINDOW_NAME, frame)
             if cv2.waitKey(30) & 0xFF == ord("q"):
                 video.release()
                 raise KeyboardInterrupt
@@ -314,8 +302,6 @@ def play_video(video_path: Path) -> None:
 
 
 def main() -> None:
-    board_width, board_height = 640, 480
-
     if not VIDEOS:
         raise FileNotFoundError(
             "No animation videos were found. Add at least one .mp4 file "
@@ -333,6 +319,13 @@ def main() -> None:
         raise FileNotFoundError(f"Could not find forest video at: {FOREST_VIDEO_PATH}")
         
     forest_cap = cv2.VideoCapture(str(FOREST_VIDEO_PATH))
+    board_width = int(forest_cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    board_height = int(forest_cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    if board_width <= 0 or board_height <= 0:
+        camera.release()
+        forest_cap.release()
+        raise RuntimeError("Could not read the forest video's dimensions.")
+
     cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
     cv2.setWindowProperty(
         WINDOW_NAME,
@@ -360,8 +353,6 @@ def main() -> None:
                 ret_forest, forest_frame = forest_cap.read()
                 if not ret_forest:
                     break
-            forest_frame = cv2.resize(forest_frame, (board_width, board_height))
-
             # Track wand tip using the webcam frame
             tip, currently_drawing = get_wand_tip(cam_frame)
 
