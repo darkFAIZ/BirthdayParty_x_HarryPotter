@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-FOREST_VIDEO_PATH = SCRIPT_DIR / "looping forest video.mp4"
+FOREST_VIDEO_PATH = SCRIPT_DIR / "looping video.mp4"
 VIDEOS = sorted(
     path
     for path in SCRIPT_DIR.glob("*.mp4")
@@ -319,7 +319,7 @@ def main() -> None:
     if not VIDEOS:
         raise FileNotFoundError(
             "No animation videos were found. Add at least one .mp4 file "
-            "besides the forest background."
+            "besides the looping background video."
         )
     
     # Open webcam for wand tracking
@@ -412,8 +412,8 @@ def main() -> None:
                 # Inner sharp core line
                 cv2.polylines(forest_frame, [points], False, (255, 255, 255), 2)
 
-            # Display instructions on top of the forest scene
-            cv2.putText(forest_frame, "Cast your spell! | C: clear | Q: quit", (15, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (200, 220, 255), 2)
+            # # Display instructions on top of the forest scene
+            # cv2.putText(forest_frame, "Cast your spell! | C: clear | Q: quit", (15, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (200, 220, 255), 2)
             
             # Show the forest background video with the spell overlay instead of the webcam
             cv2.imshow(WINDOW_NAME, forest_frame)
